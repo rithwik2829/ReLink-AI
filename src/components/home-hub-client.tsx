@@ -108,7 +108,7 @@ export function HomeHubClient({
     {
       step: "04",
       title: "Safe Desk Pickup",
-      detail: "Daytime staffed desk + FND code",
+      detail: "Daytime staffed desk + RLK code",
       icon: Handshake,
       href: "/staff",
     },
@@ -170,7 +170,7 @@ export function HomeHubClient({
             </h1>
 
             <p className="max-w-lg text-base leading-relaxed text-[#6E4538] dark:text-[#E2C8BA]/85">
-              Findr pairs lost reports with found submissions using explainable multi-signal
+              ReLink AI pairs lost reports with found submissions using explainable multi-signal
               scoring, verifies ownership privately against sealed finder secrets, and routes pickup
               through staffed campus desks.
             </p>

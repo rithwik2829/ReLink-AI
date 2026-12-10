@@ -1,4 +1,4 @@
-# Findr — Product & Engineering Plan
+# ReLink AI — Product & Engineering Plan
 
 > AI-assisted Lost & Found platform for campuses, public spaces, and large events.
 
@@ -17,7 +17,7 @@
 ### Main End-to-End Demo Journey
 1. **Report Lost**: A user reports a lost item (e.g., *Matte Black Sony WH-1000XM5 Headphones* lost near *Engineering Quad*) with category, description, campus zone, date/time, and optional photo.
 2. **Report Found**: Another user reports a found item (*Black Over-Ear Headphones in Hard Case*) with photo, zone (*Science Library Café*, nearby), timestamp *after* the lost time, and a private finder-only secret (*"Two yellow guitar picks and a scratched sticker inside the zipper pocket"*).
-3. **Match & Explain**: Findr's Matcher Agent runs deterministic + optional Gemini embedding scoring, surfaces the candidate match, and renders a transparent 4-part score breakdown (`Description/Attributes`, `Category`, `Location Proximity`, `Time Plausibility`).
+3. **Match & Explain**: ReLink AI's Matcher Agent runs deterministic + optional Gemini embedding scoring, surfaces the candidate match, and renders a transparent 4-part score breakdown (`Description/Attributes`, `Category`, `Location Proximity`, `Time Plausibility`).
 4. **Private Verification**: The claimant opens the match, sees 3–4 ownership questions derived from the item & finder-only secret (never leaking the secret itself), and submits answers. The server checks answers, enforces a **3-attempt limit + 15-minute cooldown**, and updates status to `verified` on pass.
 5. **Safe Handoff & Completion**: The Handoff Agent proposes a **staffed public desk during daytime hours** with ID-check guidance, generates tailored party messages + a one-time pickup code, and transitions the case through `handed_over` -> `closed` while recording every step on the visible **Agent Activity Timeline**.
 

@@ -40,7 +40,7 @@ function makeItem(overrides: Partial<PublicItem>): PublicItem {
   };
 }
 
-describe("Findr Deterministic Matching Engine", () => {
+describe("ReLink AI Deterministic Matching Engine", () => {
   it("scores matching lost and found items highly with transparent breakdown", () => {
     const now = Date.now();
     const lost = makeItem({

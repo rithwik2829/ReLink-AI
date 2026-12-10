@@ -114,6 +114,6 @@ export const DEMO_ACTORS: DemoActor[] = [
 export const SAFE_HANDOFF_GUIDANCE = [
   "Meet at a staffed campus Lost & Found desk during daytime hours (08:30–18:00).",
   "Bring a photo ID so desk staff can log the release without exposing personal home addresses.",
-  "Present the one-time Findr pickup code at the desk before collecting the item.",
-  "Inspect the item at the counter and mark the handoff complete in Findr.",
+  "Present the one-time ReLink AI pickup code at the desk before collecting the item.",
+  "Inspect the item at the counter and mark the handoff complete in ReLink AI.",
 ];

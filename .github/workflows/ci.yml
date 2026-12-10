@@ -1,4 +1,4 @@
-name: Findr CI
+name: ReLink AI CI
 
 on:
   push:

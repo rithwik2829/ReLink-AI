@@ -21,7 +21,7 @@ export default function ReportLostPage() {
             Report a Lost Item
           </h1>
           <p className="max-w-2xl text-sm leading-relaxed text-slate-600 dark:text-slate-400">
-            Add item traits, campus pin, and approximate time. Findr immediately evaluates open
+            Add item traits, campus pin, and approximate time. ReLink AI immediately evaluates open
             found reports for plausible matches.
           </p>
         </div>

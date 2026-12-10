@@ -1,5 +1,5 @@
 -- ==============================================================================
--- Findr — Initial Postgres + pgvector Migration
+-- ReLink AI — Initial Postgres + pgvector Migration
 -- ==============================================================================
 
 create extension if not exists "pgcrypto";

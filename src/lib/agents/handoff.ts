@@ -23,7 +23,7 @@ export function selectNearestStaffedDesk(
 }
 
 export function generatePickupCode(): string {
-  return `FND-${crypto.randomBytes(2).toString("hex").toUpperCase()}`;
+  return `RLK-${crypto.randomBytes(2).toString("hex").toUpperCase()}`;
 }
 
 export function buildProposedHandoff(
@@ -51,7 +51,7 @@ export function buildProposedHandoff(
     pickupCode,
     guidance: SAFE_HANDOFF_GUIDANCE,
     ownerMessage: `Your ownership of "${foundItem.title}" is verified. Visit ${desk.name} (${desk.building}) during ${proposedWindow} with photo ID and present pickup code ${pickupCode}.`,
-    finderMessage: `Ownership for "${foundItem.title}" has been verified by Findr. Please bring or confirm custody at ${desk.name} (${desk.building}) for daytime desk pickup (code ${pickupCode}). Personal contact info stays private.`,
+    finderMessage: `Ownership for "${foundItem.title}" has been verified by ReLink AI. Please bring or confirm custody at ${desk.name} (${desk.building}) for daytime desk pickup (code ${pickupCode}). Personal contact info stays private.`,
     status: "proposed",
     confirmedByStaffName: null,
     handedOverAt: null,

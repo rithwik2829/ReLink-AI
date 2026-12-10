@@ -449,7 +449,7 @@ export function SignupClient({
                           Handoff Desk Codes
                         </p>
                         <p className="text-[11px] text-[#6E4538] dark:text-[#E2C8BA]/75">
-                          Desk hours &amp; one-time FND pickup alerts
+                          Desk hours &amp; one-time RLK pickup alerts
                         </p>
                       </div>
                     </label>

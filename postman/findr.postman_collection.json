@@ -1,7 +1,7 @@
 {
   "info": {
-    "name": "Findr API Collection",
-    "description": "API collection for Findr AI-Assisted Campus Lost & Found platform.",
+    "name": "ReLink AI API Collection",
+    "description": "API collection for ReLink AI Campus Lost & Found platform.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [

@@ -214,7 +214,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
             <div className="flex items-baseline gap-2">
               <span className="font-display text-lg font-bold tracking-[-0.03em] text-[#2C150E] dark:text-[#FAF6F0]">
-                Findr
+                ReLink AI
               </span>
               <span className="hidden text-[11px] font-medium text-[#8F3719]/75 sm:inline dark:text-[#E8A284]">
                 Terracotta Glass

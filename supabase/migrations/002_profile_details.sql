@@ -1,5 +1,5 @@
 -- ==============================================================================
--- Findr — Extended Campus Profile Details for Signup
+-- ReLink AI — Extended Campus Profile Details for Signup
 -- ==============================================================================
 
 alter table public.profiles

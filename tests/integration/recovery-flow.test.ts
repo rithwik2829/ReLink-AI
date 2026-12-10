@@ -120,7 +120,7 @@ describe("Match -> Verification -> Handoff Integration Flow", () => {
     ]);
     expect(goodAttempt.passed).toBe(true);
     expect(goodAttempt.handoff).not.toBeNull();
-    expect(goodAttempt.handoff!.pickupCode).toMatch(/^FND-/);
+    expect(goodAttempt.handoff!.pickupCode).toMatch(/^RLK-/);
 
     // Agent timeline should record orchestrator, matcher, verifier, and handoff events
     const repo = getRepository();

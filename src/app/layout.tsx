@@ -14,7 +14,7 @@ import { AppProviders } from "@/components/providers";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Findr — AI-Assisted Campus Lost & Found",
+  title: "ReLink AI — AI-Assisted Campus Lost & Found",
   description:
     "Connect lost reports with found items through explainable matching, private ownership verification, and safe staffed-desk handoffs.",
 };

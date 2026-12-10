@@ -79,7 +79,7 @@ export async function analyzeItemPhotoWithGemini(
   };
 
   const prompt = [
-    "You are the Findr Vision Agent for a campus Lost & Found platform.",
+    "You are the ReLink AI Vision Agent for a campus Lost & Found platform.",
     "Inspect the photo and extract objective physical attributes so an item can be matched.",
     "PRIVACY GUARDRAIL (CRITICAL): If this image shows an ID card, driver's license, passport, credit card, or student badge, set containsSensitiveId=true, set category='id_card', and DO NOT extract, transcribe, or store any personal names, ID numbers, dates of birth, barcodes, or addresses in any field (replace visibleText with '[REDACTED ID TEXT]').",
     "Keep titleSuggestion concise (<= 70 chars) and descriptionSuggestion factual without guessing hidden contents.",
@@ -202,7 +202,7 @@ export async function generateQuestionsWithGemini(
   };
 
   const instruction = [
-    "You are the Findr Ownership Verifier Agent.",
+    "You are the ReLink AI Ownership Verifier Agent.",
     "Create 3 targeted ownership-verification questions for a claimant trying to recover a found item.",
     "At least 2 questions must test the private finder-only detail WITHOUT revealing, quoting, or hinting at the secret answer.",
     "Never include specific nouns, brands, colors, or numbers from the private detail inside the question text.",
@@ -262,7 +262,7 @@ export async function judgeAnswersWithGemini(
   });
 
   const prompt = [
-    "You are the Findr Verification Judge. Grade how accurately the claimant's answers match the true item and the server-only finder secret.",
+    "You are the ReLink AI Verification Judge. Grade how accurately the claimant's answers match the true item and the server-only finder secret.",
     "Return a score between 0.0 and 1.0 (1.0 = unmistakable match to private details; >= 0.75 = confident true owner; < 0.5 = mismatch or vague guess).",
     "CRITICAL PRIVACY RULE: Your feedback MUST NOT reveal, quote, or hint at the private detail if the claimant fails or partially misses.",
     `Found Item Title: ${foundItem.title}`,

@@ -1,5 +1,5 @@
 -- ==============================================================================
--- Findr — Demo Seed Data (Clearly labelled Demo; zero real personal info)
+-- ReLink AI — Demo Seed Data (Clearly labelled Demo; zero real personal info)
 -- ==============================================================================
 
 insert into public.campus_zones (id, name, building, map_x, map_y, is_staffed_desk, desk_hours, is_demo)

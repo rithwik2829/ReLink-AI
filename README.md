@@ -1,6 +1,6 @@
-# Findr — AI-Assisted Campus Lost & Found
+# ReLink AI — AI-Assisted Campus Lost & Found
 
-Findr is a private-first, multi-agent Lost & Found web application built with **Next.js (App Router)**, **TypeScript**, **Tailwind CSS**, **Framer Motion**, **Supabase (Postgres + pgvector, Auth, Storage)**, and **Google Gemini (`@google/genai`)**.
+ReLink AI is a private-first, multi-agent Lost & Found web application built with **Next.js (App Router)**, **TypeScript**, **Tailwind CSS**, **Framer Motion**, **Supabase (Postgres + pgvector, Auth, Storage)**, and **Google Gemini (`@google/genai`)**.
 
 It connects lost reports with found submissions using explainable scoring, protects finder-only details server-side, verifies ownership via targeted challenges with attempt limits and cooldowns, and guides both parties to safe daytime handoffs at staffed campus desks.
 
@@ -22,7 +22,7 @@ It connects lost reports with found submissions using explainable scoring, prote
    ```
 4. Open [http://localhost:3000](http://localhost:3000).
 
-When Supabase and Gemini credentials are omitted, Findr runs in **Local Demo Mode**:
+When Supabase and Gemini credentials are omitted, ReLink AI runs in **Local Demo Mode**:
 - Uses a clearly labelled local file-backed demo store (`.findr-demo-data.json`) with seeded **Demo** cases.
 - Displays an **"AI not configured"** state in photo analysis and runs deterministic matching & server-side verification without fabricating AI responses.
 - Includes a top-bar **Demo Identity Switcher** (`Owner/Claimant`, `Finder`, `Staff Desk`) and **Reset Demo** button.
