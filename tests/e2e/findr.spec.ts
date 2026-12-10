@@ -99,7 +99,9 @@ test.describe("ReLink AI End-to-End Recovery Journey", () => {
     await page.getByRole("button", { name: "Submit Verification" }).click();
 
     // 5. Handoff should now unlock with a RLK- pickup code and daytime staffed desk
-    await expect(page.getByText(/Ownership Verified \(\d+% confidence\)/)).toBeVisible();
+    await expect(page.getByText(/Ownership Verified \(\d+% confidence\)/)).toBeVisible({
+      timeout: 20_000,
+    });
     await expect(page.getByText(/RLK-[A-F0-9]{4}/).first()).toBeVisible();
 
     await page.getByRole("button", { name: "Mark Handed Over" }).click();

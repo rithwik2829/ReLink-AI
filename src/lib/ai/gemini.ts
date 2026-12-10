@@ -21,9 +21,9 @@ function getClient(): GoogleGenAI | null {
   return new GoogleGenAI({
     apiKey,
     httpOptions: {
-      timeout: 20_000,
+      timeout: 12_000,
       retryOptions: {
-        attempts: 2,
+        attempts: 1,
       },
     },
   });
