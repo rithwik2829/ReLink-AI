@@ -1,3 +1,14 @@
+/* @datacloud.settings
+{
+  "version": 1,
+  "service": "BIG_QUERY",
+  "connectionInfo": {
+    "billingProjectId": "INHERIT"
+  },
+  "dialect": "GOOGLE_SQL"
+}
+*/
+
 -- ==============================================================================
 -- ReLink AI — Initial Postgres + pgvector Migration
 -- ==============================================================================
@@ -157,12 +168,20 @@ alter table public.agent_events enable row level security;
 alter table public.audit_logs enable row level security;
 
 -- Campus zones & items are publicly readable (no private secrets live here)
+drop policy if exists "Public read campus_zones" on public.campus_zones;
 create policy "Public read campus_zones" on public.campus_zones for select using (true);
+
+drop policy if exists "Public read items" on public.items;
 create policy "Public read items" on public.items for select using (true);
+
+drop policy if exists "Public read matches" on public.matches;
 create policy "Public read matches" on public.matches for select using (true);
+
+drop policy if exists "Public read agent_events" on public.agent_events;
 create policy "Public read agent_events" on public.agent_events for select using (true);
 
 -- Profiles: users read their own profile
+drop policy if exists "Users read own profile" on public.profiles;
 create policy "Users read own profile" on public.profiles
   for select using (auth.uid() = id);
 
@@ -181,7 +200,9 @@ returns table (
   id uuid,
   similarity double precision
 )
-language sql stable
+language sql
+stable
+set search_path = public, extensions
 as $$
   select
     items.id,
