@@ -1,0 +1,301 @@
+import { GoogleGenAI } from "@google/genai";
+import { getGeminiConfig, isGeminiConfigured } from "@/lib/env";
+import { questionLeaksSecret } from "@/lib/security/pii";
+import type {
+  ItemAttributes,
+  ItemCategory,
+  PublicItem,
+  VerificationQuestion,
+  VisionAnalysisResult,
+} from "@/lib/types";
+
+function getClient(): GoogleGenAI | null {
+  const { apiKey } = getGeminiConfig();
+  if (!apiKey) return null;
+  return new GoogleGenAI({ apiKey });
+}
+
+export async function analyzeItemPhotoWithGemini(
+  imageBase64: string,
+  mimeType: "image/jpeg" | "image/png" | "image/webp",
+  modelOverride?: string
+): Promise<VisionAnalysisResult> {
+  if (!isGeminiConfigured()) {
+    return {
+      configured: false,
+      mode: "not_configured",
+      message: "GEMINI_API_KEY is not configured. Enter item details manually — deterministic matching remains active.",
+    };
+  }
+
+  const ai = getClient();
+  const visionModel = modelOverride?.trim() || getGeminiConfig().visionModel;
+  if (!ai) {
+    return {
+      configured: false,
+      mode: "not_configured",
+      message: "Gemini client could not initialize.",
+    };
+  }
+
+  const schema = {
+    type: "object",
+    properties: {
+      category: {
+        type: "string",
+        enum: [
+          "electronics",
+          "keys",
+          "wallet_bag",
+          "clothing",
+          "accessories",
+          "books_notes",
+          "id_card",
+          "other",
+        ],
+      },
+      titleSuggestion: { type: "string" },
+      descriptionSuggestion: { type: "string" },
+      containsSensitiveId: { type: "boolean" },
+      attributes: {
+        type: "object",
+        properties: {
+          color: { type: "string" },
+          brand: { type: "string" },
+          material: { type: "string" },
+          distinguishingMarks: { type: "string" },
+          visibleText: { type: "string" },
+        },
+        required: ["color", "brand", "material", "distinguishingMarks", "visibleText"],
+      },
+    },
+    required: [
+      "category",
+      "titleSuggestion",
+      "descriptionSuggestion",
+      "containsSensitiveId",
+      "attributes",
+    ],
+  };
+
+  const prompt = [
+    "You are the Findr Vision Agent for a campus Lost & Found platform.",
+    "Inspect the photo and extract objective physical attributes so an item can be matched.",
+    "PRIVACY GUARDRAIL (CRITICAL): If this image shows an ID card, driver's license, passport, credit card, or student badge, set containsSensitiveId=true, set category='id_card', and DO NOT extract, transcribe, or store any personal names, ID numbers, dates of birth, barcodes, or addresses in any field (replace visibleText with '[REDACTED ID TEXT]').",
+    "Keep titleSuggestion concise (<= 70 chars) and descriptionSuggestion factual without guessing hidden contents.",
+  ].join(" ");
+
+  const cleanBase64 = imageBase64.replace(/^data:[^;]+;base64,/, "");
+
+  const interaction = await ai.interactions.create({
+    model: visionModel,
+    input: [
+      { type: "text", text: prompt },
+      { type: "image", mime_type: mimeType, data: cleanBase64 },
+    ],
+    response_format: {
+      type: "text",
+      mime_type: "application/json",
+      schema,
+    },
+  });
+
+  const rawText = interaction.output_text ?? "{}";
+  const parsed = JSON.parse(rawText) as {
+    category: ItemCategory;
+    titleSuggestion: string;
+    descriptionSuggestion: string;
+    containsSensitiveId: boolean;
+    attributes: ItemAttributes;
+  };
+
+  return {
+    configured: true,
+    mode: "gemini",
+    model: visionModel,
+    category: parsed.category,
+    titleSuggestion: parsed.titleSuggestion,
+    descriptionSuggestion: parsed.descriptionSuggestion,
+    containsSensitiveId: Boolean(parsed.containsSensitiveId),
+    privacyNotice: parsed.containsSensitiveId
+      ? "ID / sensitive card detected: personal text and identifiers were excluded by the Vision Privacy Shield."
+      : undefined,
+    attributes: {
+      color: parsed.attributes?.color ?? "",
+      brand: parsed.attributes?.brand ?? "",
+      material: parsed.attributes?.material ?? "",
+      distinguishingMarks: parsed.attributes?.distinguishingMarks ?? "",
+      visibleText: parsed.containsSensitiveId
+        ? "[REDACTED ID TEXT]"
+        : parsed.attributes?.visibleText ?? "",
+    },
+  };
+}
+
+export async function embedItemWithGemini(
+  textSummary: string,
+  photoDataUrl?: string | null
+): Promise<number[] | null> {
+  if (!isGeminiConfigured()) return null;
+  const ai = getClient();
+  if (!ai) return null;
+  const { embeddingModel } = getGeminiConfig();
+
+  const parts: Array<
+    { text: string } | { inlineData: { mimeType: string; data: string } }
+  > = [{ text: textSummary }];
+
+  if (photoDataUrl && photoDataUrl.startsWith("data:image/")) {
+    const match = photoDataUrl.match(/^data:(image\/(?:jpeg|png|webp));base64,(.+)$/);
+    if (match) {
+      parts.push({
+        inlineData: {
+          mimeType: match[1],
+          data: match[2],
+        },
+      });
+    }
+  }
+
+  try {
+    const response = await ai.models.embedContent({
+      model: embeddingModel,
+      contents: [{ role: "user", parts }],
+      config: {
+        outputDimensionality: 768,
+      },
+    });
+    const values = response.embeddings?.[0]?.values;
+    return Array.isArray(values) && values.length > 0 ? values : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function generateQuestionsWithGemini(
+  foundItem: PublicItem,
+  secretDetail: string
+): Promise<VerificationQuestion[] | null> {
+  if (!isGeminiConfigured()) return null;
+  const ai = getClient();
+  if (!ai) return null;
+  const { reasoningModel } = getGeminiConfig();
+
+  const schema = {
+    type: "object",
+    properties: {
+      questions: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            id: { type: "string" },
+            prompt: { type: "string" },
+            hint: { type: "string" },
+            focus: { type: "string", enum: ["secret", "attribute", "context"] },
+          },
+          required: ["id", "prompt", "hint", "focus"],
+        },
+      },
+    },
+    required: ["questions"],
+  };
+
+  const instruction = [
+    "You are the Findr Ownership Verifier Agent.",
+    "Create 3 targeted ownership-verification questions for a claimant trying to recover a found item.",
+    "At least 2 questions must test the private finder-only detail WITHOUT revealing, quoting, or hinting at the secret answer.",
+    "Never include specific nouns, brands, colors, or numbers from the private detail inside the question text.",
+    `Public Found Title: ${foundItem.title}`,
+    `Category: ${foundItem.category}`,
+    `Public Description: ${foundItem.description}`,
+    `SERVER-ONLY PRIVATE DETAIL (NEVER LEAK): ${secretDetail}`,
+  ].join("\n");
+
+  const interaction = await ai.interactions.create({
+    model: reasoningModel,
+    input: instruction,
+    response_format: {
+      type: "text",
+      mime_type: "application/json",
+      schema,
+    },
+  });
+
+  const parsed = JSON.parse(interaction.output_text ?? "{}") as {
+    questions?: VerificationQuestion[];
+  };
+
+  if (!parsed.questions?.length) return null;
+
+  // Hard security filter: drop any question that leaks a secret token
+  const safeQuestions = parsed.questions
+    .slice(0, 4)
+    .filter((q) => !questionLeaksSecret(q.prompt, secretDetail));
+
+  return safeQuestions.length >= 2 ? safeQuestions : null;
+}
+
+export async function judgeAnswersWithGemini(
+  questions: VerificationQuestion[],
+  answers: { questionId: string; answer: string }[],
+  foundItem: PublicItem,
+  secretDetail: string
+): Promise<{ score: number; feedback: string } | null> {
+  if (!isGeminiConfigured()) return null;
+  const ai = getClient();
+  if (!ai) return null;
+  const { reasoningModel } = getGeminiConfig();
+
+  const schema = {
+    type: "object",
+    properties: {
+      score: { type: "number" },
+      feedback: { type: "string" },
+    },
+    required: ["score", "feedback"],
+  };
+
+  const qaPairs = questions.map((q) => {
+    const ans = answers.find((a) => a.questionId === q.id)?.answer ?? "";
+    return `Q (${q.focus}): ${q.prompt}\nClaimant Answer: ${ans}`;
+  });
+
+  const prompt = [
+    "You are the Findr Verification Judge. Grade how accurately the claimant's answers match the true item and the server-only finder secret.",
+    "Return a score between 0.0 and 1.0 (1.0 = unmistakable match to private details; >= 0.75 = confident true owner; < 0.5 = mismatch or vague guess).",
+    "CRITICAL PRIVACY RULE: Your feedback MUST NOT reveal, quote, or hint at the private detail if the claimant fails or partially misses.",
+    `Found Item Title: ${foundItem.title}`,
+    `Found Item Attributes: ${JSON.stringify(foundItem.attributes)}`,
+    `SERVER-ONLY PRIVATE DETAIL: ${secretDetail}`,
+    "Submitted Answers:",
+    ...qaPairs,
+  ].join("\n");
+
+  const interaction = await ai.interactions.create({
+    model: reasoningModel,
+    input: prompt,
+    response_format: {
+      type: "text",
+      mime_type: "application/json",
+      schema,
+    },
+  });
+
+  const parsed = JSON.parse(interaction.output_text ?? "{}") as {
+    score?: number;
+    feedback?: string;
+  };
+
+  if (typeof parsed.score !== "number") return null;
+
+  const clamped = Math.min(1, Math.max(0, Number(parsed.score.toFixed(3))));
+  const feedback =
+    parsed.feedback && !questionLeaksSecret(parsed.feedback, secretDetail)
+      ? parsed.feedback
+      : clamped >= 0.75
+        ? "Ownership verification passed based on private item details."
+        : "Your answers did not sufficiently match the finder's sealed verification detail.";
+
+  return { score: clamped, feedback };
+}
