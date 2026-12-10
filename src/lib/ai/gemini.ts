@@ -9,19 +9,13 @@ import type {
   VisionAnalysisResult,
 } from "@/lib/types";
 
-const FALLBACK_MODELS = [
-  "gemini-3.5-flash-lite",
-  "gemini-4-hydrogen",
-  "gemini-4-neon",
-] as const;
-
 function getClient(): GoogleGenAI | null {
   const { apiKey } = getGeminiConfig();
   if (!apiKey) return null;
   return new GoogleGenAI({
     apiKey,
     httpOptions: {
-      timeout: 12_000,
+      timeout: 7_500,
       retryOptions: {
         attempts: 1,
       },
@@ -30,11 +24,26 @@ function getClient(): GoogleGenAI | null {
 }
 
 function buildModelCandidates(preferred?: string): string[] {
-  const ordered = [
-    preferred?.trim() || getGeminiConfig().visionModel,
-    ...FALLBACK_MODELS,
-  ].filter(Boolean);
+  const chosen = preferred?.trim() || getGeminiConfig().visionModel;
+  // Always fall back once to gemini-3.5-flash-lite (fast Free-Tier model); avoid stalling on unavailable/0-quota models
+  const ordered = chosen === "gemini-3.5-flash-lite" ? [chosen] : [chosen, "gemini-3.5-flash-lite"];
   return Array.from(new Set(ordered));
+}
+
+function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`${label} timed out after ${ms}ms`)), ms);
+    promise.then(
+      (val) => {
+        clearTimeout(timer);
+        resolve(val);
+      },
+      (err) => {
+        clearTimeout(timer);
+        reject(err);
+      }
+    );
+  });
 }
 
 function isRetryableModelError(err: unknown): boolean {
@@ -69,12 +78,16 @@ async function createInteractionWithFallback(
   for (let i = 0; i < candidates.length; i += 1) {
     const model = candidates[i];
     try {
-      const interaction = await ai.interactions.create({
-        model,
-        store: false,
-        input: params.input,
-        response_format: params.response_format,
-      });
+      const interaction = await withTimeout(
+        ai.interactions.create({
+          model,
+          store: false,
+          input: params.input,
+          response_format: params.response_format,
+        }),
+        7_500,
+        `Gemini (${model})`
+      );
       return { interaction, modelUsed: model };
     } catch (err) {
       lastError = err;
@@ -246,13 +259,17 @@ export async function embedItemWithGemini(
   }
 
   try {
-    const response = await ai.models.embedContent({
-      model: embeddingModel,
-      contents: [{ role: "user", parts }],
-      config: {
-        outputDimensionality: 768,
-      },
-    });
+    const response = await withTimeout(
+      ai.models.embedContent({
+        model: embeddingModel,
+        contents: [{ role: "user", parts }],
+        config: {
+          outputDimensionality: 768,
+        },
+      }),
+      6_000,
+      "Gemini embedContent"
+    );
     const values = response.embeddings?.[0]?.values;
     return Array.isArray(values) && values.length > 0 ? values : null;
   } catch {
@@ -315,16 +332,28 @@ export async function generateQuestionsWithGemini(
 
   if (!parsed.questions?.length) return null;
 
-  // Hard security filter: drop any question that leaks a secret token and normalize unique IDs
+  // Hard security filter: drop any question that leaks a secret token and enforce canonical IDs
+  const seenIds = new Set<string>();
   const safeQuestions = parsed.questions
     .slice(0, 4)
     .filter((q) => q.prompt && !questionLeaksSecret(q.prompt, secretDetail))
-    .map((q, idx) => ({
-      id: q.id?.trim() || `q-${idx + 1}`,
-      prompt: q.prompt.trim(),
-      hint: q.hint?.trim() || "Provide specific details only the owner would know.",
-      focus: q.focus ?? "secret",
-    }));
+    .map((q, idx) => {
+      const focus = q.focus ?? "secret";
+      const baseId =
+        focus === "secret"
+          ? "q-secret"
+          : focus === "attribute"
+            ? "q-attributes"
+            : "q-context";
+      const id = !seenIds.has(baseId) ? baseId : `${baseId}-${idx + 1}`;
+      seenIds.add(id);
+      return {
+        id,
+        prompt: q.prompt.trim(),
+        hint: q.hint?.trim() || "Provide specific details only the owner would know.",
+        focus,
+      };
+    });
 
   return safeQuestions.length >= 2 ? safeQuestions : null;
 }

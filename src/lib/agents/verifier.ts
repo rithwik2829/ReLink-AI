@@ -65,11 +65,13 @@ export function evaluateDeterministicAnswers(
   lostItem: PublicItem,
   secretDetail: string
 ): { score: number; feedback: string } {
+  const combinedAnswers = answers.map((a) => a.answer).join(" ");
   const secretAnswer =
-    answers.find((a) => a.questionId === "q-secret")?.answer ??
-    answers.map((a) => a.answer).join(" ");
-  const attrAnswer = answers.find((a) => a.questionId === "q-attributes")?.answer ?? "";
-  const ctxAnswer = answers.find((a) => a.questionId === "q-context")?.answer ?? "";
+    answers.find((a) => a.questionId === "q-secret")?.answer ?? combinedAnswers;
+  const attrAnswer =
+    answers.find((a) => a.questionId === "q-attributes")?.answer ?? combinedAnswers;
+  const ctxAnswer =
+    answers.find((a) => a.questionId === "q-context")?.answer ?? combinedAnswers;
 
   // 1. Secret matching (65%)
   const secretTokens = Array.from(new Set(normalizeTextTokens(secretDetail)));
