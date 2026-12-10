@@ -80,15 +80,21 @@ test.describe("ReLink AI End-to-End Recovery Journey", () => {
     await page.getByLabel("Active demo identity").selectOption("demo-user-alex");
     await page.getByRole("button", { name: "Start Verification Challenge" }).click();
 
-    await expect(page.getByText(/1\. Describe the private/)).toBeVisible();
-    // Ensure questions do not leak the secret
+    const verificationInputs = page.locator('input[id^="verify-q-"], textarea[id^="verify-q-"]');
+    await expect(verificationInputs.first()).toBeVisible({ timeout: 15_000 });
+    // Ensure generated questions (deterministic or Gemini) never leak the secret
     await expect(page.locator("body")).not.toContainText("titanium mechanical pencil");
 
-    await page
-      .locator("#verify-q-q-secret")
-      .fill("Blue titanium mechanical pencil and a subway metro card inside the zip sleeve");
-    await page.locator("#verify-q-q-attributes").fill("Navy blue Patagonia sling bag");
-    await page.locator("#verify-q-q-context").fill("Engineering Quad two hours ago");
+    const qCount = await verificationInputs.count();
+    const responses = [
+      "Blue titanium mechanical pencil and a subway metro card inside the zip sleeve",
+      "Navy blue Patagonia sling bag with brass carabiner",
+      "Engineering Quad two hours ago",
+      "Confirmed navy blue nylon Patagonia sling backpack",
+    ];
+    for (let i = 0; i < qCount; i += 1) {
+      await verificationInputs.nth(i).fill(responses[i] ?? responses[0]);
+    }
 
     await page.getByRole("button", { name: "Submit Verification" }).click();
 

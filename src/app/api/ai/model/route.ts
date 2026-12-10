@@ -7,6 +7,11 @@ export const GEMINI_MODEL_COOKIE = "findr_gemini_model";
 
 export const ALLOWED_GEMINI_MODELS = [
   {
+    id: "gemini-3.5-flash-lite",
+    label: "Gemini 3.5 Flash Lite",
+    tagline: "Ultra-fast high-throughput multimodal (Free-tier friendly)",
+  },
+  {
     id: "gemini-4-hydrogen",
     label: "Gemini 4 Hydrogen",
     tagline: "Fast balanced multimodal & agentic reasoning",
@@ -24,7 +29,12 @@ export const ALLOWED_GEMINI_MODELS = [
 ] as const;
 
 const schema = z.object({
-  model: z.enum(["gemini-4-hydrogen", "gemini-4-neon", "gemini-4-carbon"]),
+  model: z.enum([
+    "gemini-3.5-flash-lite",
+    "gemini-4-hydrogen",
+    "gemini-4-neon",
+    "gemini-4-carbon",
+  ]),
 });
 
 export async function GET() {

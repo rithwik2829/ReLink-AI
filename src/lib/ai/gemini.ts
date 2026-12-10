@@ -9,10 +9,97 @@ import type {
   VisionAnalysisResult,
 } from "@/lib/types";
 
+const FALLBACK_MODELS = [
+  "gemini-3.5-flash-lite",
+  "gemini-4-hydrogen",
+  "gemini-4-neon",
+] as const;
+
 function getClient(): GoogleGenAI | null {
   const { apiKey } = getGeminiConfig();
   if (!apiKey) return null;
-  return new GoogleGenAI({ apiKey });
+  return new GoogleGenAI({
+    apiKey,
+    httpOptions: {
+      timeout: 20_000,
+      retryOptions: {
+        attempts: 2,
+      },
+    },
+  });
+}
+
+function buildModelCandidates(preferred?: string): string[] {
+  const ordered = [
+    preferred?.trim() || getGeminiConfig().visionModel,
+    ...FALLBACK_MODELS,
+  ].filter(Boolean);
+  return Array.from(new Set(ordered));
+}
+
+function isRetryableModelError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message.toLowerCase() : String(err).toLowerCase();
+  const status =
+    typeof err === "object" && err !== null && "status" in err
+      ? Number((err as { status?: unknown }).status)
+      : NaN;
+  return (
+    status === 429 ||
+    status === 503 ||
+    status === 504 ||
+    status === 404 ||
+    msg.includes("high demand") ||
+    msg.includes("rate limit") ||
+    msg.includes("quota") ||
+    msg.includes("timeout")
+  );
+}
+
+async function createInteractionWithFallback(
+  ai: GoogleGenAI,
+  preferredModel: string,
+  params: {
+    input: Parameters<GoogleGenAI["interactions"]["create"]>[0]["input"];
+    response_format: Parameters<GoogleGenAI["interactions"]["create"]>[0]["response_format"];
+  }
+) {
+  const candidates = buildModelCandidates(preferredModel);
+  let lastError: unknown;
+
+  for (let i = 0; i < candidates.length; i += 1) {
+    const model = candidates[i];
+    try {
+      const interaction = await ai.interactions.create({
+        model,
+        store: false,
+        input: params.input,
+        response_format: params.response_format,
+      });
+      return { interaction, modelUsed: model };
+    } catch (err) {
+      lastError = err;
+      if (i < candidates.length - 1 && isRetryableModelError(err)) {
+        continue;
+      }
+      throw err;
+    }
+  }
+
+  throw lastError instanceof Error ? lastError : new Error("Gemini request failed");
+}
+
+function parseJsonOutput<T>(rawText: string | null | undefined, fallback: T): T {
+  if (!rawText) return fallback;
+  const cleaned = rawText
+    .trim()
+    .replace(/^```(?:json)?\s*/i, "")
+    .replace(/\s*```$/i, "")
+    .trim();
+  try {
+    return JSON.parse(cleaned) as T;
+  } catch {
+    return fallback;
+  }
 }
 
 export async function analyzeItemPhotoWithGemini(
@@ -24,12 +111,13 @@ export async function analyzeItemPhotoWithGemini(
     return {
       configured: false,
       mode: "not_configured",
-      message: "GEMINI_API_KEY is not configured. Enter item details manually — deterministic matching remains active.",
+      message:
+        "GEMINI_API_KEY is not configured. Enter item details manually — deterministic matching remains active.",
     };
   }
 
   const ai = getClient();
-  const visionModel = modelOverride?.trim() || getGeminiConfig().visionModel;
+  const preferredModel = modelOverride?.trim() || getGeminiConfig().visionModel;
   if (!ai) {
     return {
       configured: false,
@@ -87,8 +175,7 @@ export async function analyzeItemPhotoWithGemini(
 
   const cleanBase64 = imageBase64.replace(/^data:[^;]+;base64,/, "");
 
-  const interaction = await ai.interactions.create({
-    model: visionModel,
+  const { interaction, modelUsed } = await createInteractionWithFallback(ai, preferredModel, {
     input: [
       { type: "text", text: prompt },
       { type: "image", mime_type: mimeType, data: cleanBase64 },
@@ -100,24 +187,25 @@ export async function analyzeItemPhotoWithGemini(
     },
   });
 
-  const rawText = interaction.output_text ?? "{}";
-  const parsed = JSON.parse(rawText) as {
-    category: ItemCategory;
-    titleSuggestion: string;
-    descriptionSuggestion: string;
-    containsSensitiveId: boolean;
-    attributes: ItemAttributes;
-  };
+  const parsed = parseJsonOutput<{
+    category?: ItemCategory;
+    titleSuggestion?: string;
+    descriptionSuggestion?: string;
+    containsSensitiveId?: boolean;
+    attributes?: ItemAttributes;
+  }>(interaction.output_text, {});
+
+  const containsSensitiveId = Boolean(parsed.containsSensitiveId);
 
   return {
     configured: true,
     mode: "gemini",
-    model: visionModel,
-    category: parsed.category,
-    titleSuggestion: parsed.titleSuggestion,
-    descriptionSuggestion: parsed.descriptionSuggestion,
-    containsSensitiveId: Boolean(parsed.containsSensitiveId),
-    privacyNotice: parsed.containsSensitiveId
+    model: modelUsed,
+    category: parsed.category ?? "other",
+    titleSuggestion: parsed.titleSuggestion ?? "",
+    descriptionSuggestion: parsed.descriptionSuggestion ?? "",
+    containsSensitiveId,
+    privacyNotice: containsSensitiveId
       ? "ID / sensitive card detected: personal text and identifiers were excluded by the Vision Privacy Shield."
       : undefined,
     attributes: {
@@ -125,7 +213,7 @@ export async function analyzeItemPhotoWithGemini(
       brand: parsed.attributes?.brand ?? "",
       material: parsed.attributes?.material ?? "",
       distinguishingMarks: parsed.attributes?.distinguishingMarks ?? "",
-      visibleText: parsed.containsSensitiveId
+      visibleText: containsSensitiveId
         ? "[REDACTED ID TEXT]"
         : parsed.attributes?.visibleText ?? "",
     },
@@ -204,16 +292,15 @@ export async function generateQuestionsWithGemini(
   const instruction = [
     "You are the ReLink AI Ownership Verifier Agent.",
     "Create 3 targeted ownership-verification questions for a claimant trying to recover a found item.",
-    "At least 2 questions must test the private finder-only detail WITHOUT revealing, quoting, or hinting at the secret answer.",
-    "Never include specific nouns, brands, colors, or numbers from the private detail inside the question text.",
+    "Use ids 'q-secret', 'q-attributes', and 'q-context' for the 3 questions.",
+    "Question 'q-secret' MUST ask about private/non-visible contents or marks corresponding to the server-only detail WITHOUT revealing, quoting, or hinting at any specific nouns, brands, colors, or numbers from the secret answer.",
     `Public Found Title: ${foundItem.title}`,
     `Category: ${foundItem.category}`,
     `Public Description: ${foundItem.description}`,
     `SERVER-ONLY PRIVATE DETAIL (NEVER LEAK): ${secretDetail}`,
   ].join("\n");
 
-  const interaction = await ai.interactions.create({
-    model: reasoningModel,
+  const { interaction } = await createInteractionWithFallback(ai, reasoningModel, {
     input: instruction,
     response_format: {
       type: "text",
@@ -222,16 +309,22 @@ export async function generateQuestionsWithGemini(
     },
   });
 
-  const parsed = JSON.parse(interaction.output_text ?? "{}") as {
+  const parsed = parseJsonOutput<{
     questions?: VerificationQuestion[];
-  };
+  }>(interaction.output_text, {});
 
   if (!parsed.questions?.length) return null;
 
-  // Hard security filter: drop any question that leaks a secret token
+  // Hard security filter: drop any question that leaks a secret token and normalize unique IDs
   const safeQuestions = parsed.questions
     .slice(0, 4)
-    .filter((q) => !questionLeaksSecret(q.prompt, secretDetail));
+    .filter((q) => q.prompt && !questionLeaksSecret(q.prompt, secretDetail))
+    .map((q, idx) => ({
+      id: q.id?.trim() || `q-${idx + 1}`,
+      prompt: q.prompt.trim(),
+      hint: q.hint?.trim() || "Provide specific details only the owner would know.",
+      focus: q.focus ?? "secret",
+    }));
 
   return safeQuestions.length >= 2 ? safeQuestions : null;
 }
@@ -272,8 +365,7 @@ export async function judgeAnswersWithGemini(
     ...qaPairs,
   ].join("\n");
 
-  const interaction = await ai.interactions.create({
-    model: reasoningModel,
+  const { interaction } = await createInteractionWithFallback(ai, reasoningModel, {
     input: prompt,
     response_format: {
       type: "text",
@@ -282,10 +374,10 @@ export async function judgeAnswersWithGemini(
     },
   });
 
-  const parsed = JSON.parse(interaction.output_text ?? "{}") as {
+  const parsed = parseJsonOutput<{
     score?: number;
     feedback?: string;
-  };
+  }>(interaction.output_text, {});
 
   if (typeof parsed.score !== "number") return null;
 

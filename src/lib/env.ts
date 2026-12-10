@@ -35,8 +35,8 @@ export function isGeminiConfigured(): boolean {
 export function getGeminiConfig() {
   return {
     apiKey: process.env.GEMINI_API_KEY?.trim() || "",
-    visionModel: process.env.GEMINI_VISION_MODEL?.trim() || "gemini-4-hydrogen",
-    reasoningModel: process.env.GEMINI_REASONING_MODEL?.trim() || "gemini-4-hydrogen",
+    visionModel: process.env.GEMINI_VISION_MODEL?.trim() || "gemini-3.5-flash-lite",
+    reasoningModel: process.env.GEMINI_REASONING_MODEL?.trim() || "gemini-3.5-flash-lite",
     embeddingModel: process.env.GEMINI_EMBEDDING_MODEL?.trim() || "gemini-embedding-2",
   };
 }

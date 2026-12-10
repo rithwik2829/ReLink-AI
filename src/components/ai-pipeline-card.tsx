@@ -16,9 +16,14 @@ interface ModelOption {
 export function AiPipelineCard() {
   const { pushToast } = useToast();
   const [configured, setConfigured] = React.useState(false);
-  const [activeModel, setActiveModel] = React.useState("gemini-4-hydrogen");
+  const [activeModel, setActiveModel] = React.useState("gemini-3.5-flash-lite");
   const [embeddingModel, setEmbeddingModel] = React.useState("gemini-embedding-2");
   const [models, setModels] = React.useState<ModelOption[]>([
+    {
+      id: "gemini-3.5-flash-lite",
+      label: "Gemini 3.5 Flash Lite",
+      tagline: "Ultra-fast high-throughput multimodal (Free-tier friendly)",
+    },
     {
       id: "gemini-4-hydrogen",
       label: "Gemini 4 Hydrogen",

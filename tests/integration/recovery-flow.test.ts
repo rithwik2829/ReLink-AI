@@ -27,6 +27,9 @@ const FINDER_ACTOR: SessionActor = {
 
 describe("Match -> Verification -> Handoff Integration Flow", () => {
   beforeEach(async () => {
+    // Keep integration suite isolated from local .env.local credentials
+    delete process.env.GEMINI_API_KEY;
+    delete process.env.SUPABASE_SERVICE_ROLE_KEY;
     const repo = getRepository();
     if (repo.resetDemoState) {
       await repo.resetDemoState();
