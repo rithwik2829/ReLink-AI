@@ -11,8 +11,10 @@ alter table public.profiles
   add column if not exists notify_handoff_updates boolean not null default true,
   add column if not exists updated_at timestamptz not null default now();
 
+drop policy if exists "Users insert own profile" on public.profiles;
 create policy "Users insert own profile" on public.profiles
   for insert with check (auth.uid() = id);
 
+drop policy if exists "Users update own profile" on public.profiles;
 create policy "Users update own profile" on public.profiles
   for update using (auth.uid() = id) with check (auth.uid() = id);

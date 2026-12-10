@@ -110,9 +110,10 @@ values (
 )
 on conflict (id) do nothing;
 
-insert into public.agent_events (item_id, match_id, agent, action, rationale, mode)
+insert into public.agent_events (id, item_id, match_id, agent, action, rationale, mode)
 values
   (
+    '66666666-6666-4666-8666-666666666601',
     '11111111-1111-4111-8111-111111111101',
     null,
     'orchestrator',
@@ -121,6 +122,7 @@ values
     'deterministic'
   ),
   (
+    '66666666-6666-4666-8666-666666666602',
     '22222222-2222-4222-8222-222222222202',
     null,
     'orchestrator',
@@ -129,10 +131,12 @@ values
     'deterministic'
   ),
   (
+    '66666666-6666-4666-8666-666666666603',
     '11111111-1111-4111-8111-111111111101',
     '55555555-5555-4555-8555-555555555505',
     'matcher',
     'Candidate match discovered (86%)',
     'Sony WH-1000XM5 lost near Engineering Quad matched black Sony headphones found 3.0h later at Science Library & Café.',
     'deterministic'
-  );
+  )
+on conflict (id) do nothing;
